@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pasos Cromáticos</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:ital,wght@0,400;0,700;0,900;1,900&display=swap">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#0b0b0b;--ink:#2b2118;--yel:#ffcf33;--grn:#2fd27a;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:#fff;font-family:Outfit,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+h1{font-weight:900;font-style:italic;font-size:clamp(40px,11vw,80px);line-height:1;margin:10px 0 0;text-align:center;letter-spacing:-1px}
+h1 .g{color:#9be02b}h1 .l{color:#e0b0f5}
+.sub{text-align:center;color:#cfcfcf;margin:6px 0 18px}
+h2{font-weight:900;font-style:italic;font-size:26px;margin:44px 0 12px;text-transform:uppercase}
+h2:nth-of-type(1){color:#ffc1d9}h2:nth-of-type(2){color:#9be02b}h2:nth-of-type(3){color:#e0b0f5}h2:nth-of-type(4){color:#7fb2ff}h2:nth-of-type(5){color:#ffcf33}
+.btn{font:800 18px Outfit,sans-serif;color:#5a3326;background:#fff3ec;border:3px solid #7a4a3a;border-radius:18px;padding:12px 22px;box-shadow:0 5px 0 #c9a79a;cursor:pointer;display:inline-block;text-align:center;text-decoration:none}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #c9a79a}
+.btn:disabled{opacity:.5}
+.menu{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:10px 0}
+details{background:#161616;border:2px solid #333;border-radius:16px;margin:10px 0}
+summary{cursor:pointer;font-weight:800;padding:14px 18px;font-size:18px;list-style:none}
+summary::before{content:"▸ ";color:var(--yel)}
+details[open] summary::before{content:"▾ "}
+details p,details ul{margin:0;padding:0 18px 16px 18px;line-height:1.5;color:#ddd}
+details ul{padding-left:38px}
+.nick{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:14px 0}
+input[type=text]{font:700 17px Outfit,sans-serif;padding:11px 14px;border-radius:14px;border:3px solid #7a4a3a;background:#fff8f2;color:var(--ink);width:210px}
+.cardwrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+.card{width:260px;min-height:420px;border-radius:22px;border:8px solid #fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:16px 14px;color:#1a1a1a;box-shadow:0 10px 40px #0008}
+.card.flip{animation:flip .5s}
+@keyframes flip{from{transform:rotateY(90deg) scale(.9)}to{transform:none}}
+.card .ct{font-weight:900;font-size:22px;text-transform:uppercase;letter-spacing:2px}
+.card .cm{font-weight:700;font-size:14px;font-style:italic;margin-top:-6px}
+.card .co{font-weight:800;font-size:19px;line-height:1.25;background:#ffffff55;border-radius:14px;padding:10px 12px;width:100%}
+.card .cd{font-weight:700;font-size:16px;line-height:1.4}
+.card .n{font-weight:900;font-style:italic;font-size:110px;line-height:1}
+.card.empty{justify-content:center;background:#111;border-color:#444;border-style:dashed;color:#777;font-weight:800;padding:20px}
+.info{background:#161616;border:2px solid #333;border-radius:16px;padding:14px 18px;width:100%;max-width:460px;line-height:1.55}
+.bar{height:14px;background:#2a2a2a;border-radius:9px;overflow:hidden;margin-bottom:8px}
+.bar i{display:block;height:100%;background:var(--grn);width:0;transition:width .4s}
+#path{width:100%;height:auto;display:block}
+.pulse{animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.55}}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.gal figure{margin:0;border-radius:14px;overflow:hidden;border:4px solid;background:#161616;cursor:pointer}
+.gal img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.gal figcaption{font-size:12px;padding:6px 8px;color:#ddd}
+.note{color:#aaa;font-size:14px;text-align:center}
+a{color:#7fb2ff}a.red{color:#ff6b6b}
+.frag{background:#161616;border:2px solid #333;border-radius:16px;padding:16px}
+.frag img{width:100%;max-width:420px;display:block;margin:0 auto 12px;border-radius:12px;border:5px solid}
+.frag h3{margin:0 0 4px;font-size:28px;font-weight:900;font-style:italic}
+.frag .meta{color:#aaa;font-size:14px;margin-bottom:10px}
+.frag p{line-height:1.6;font-size:18px;margin:8px 0}
+.frag .lbl{color:#aaa;font-weight:800;font-size:13px;text-transform:uppercase;margin-top:14px}
+.chip{display:inline-block;margin:3px 4px 3px 0;padding:4px 10px;border:2px solid #444;border-radius:12px;color:#fff;text-decoration:none;font-weight:700;font-size:14px}
+#form{width:100%;max-width:460px;display:grid;gap:10px;background:#161616;border:2px solid #333;border-radius:16px;padding:14px}
+#form[hidden]{display:none}
+#form img{width:100%;max-height:260px;object-fit:cover;border-radius:12px}
+textarea,select{font:600 16px Outfit,sans-serif;padding:11px 14px;border-radius:14px;border:3px solid #7a4a3a;background:#fff8f2;color:var(--ink);width:100%}
+#form input[type=text]{width:100%}
+#rmap{width:100%;height:320px;border-radius:12px;border:2px solid #333;margin:10px 0}
+.sm{font-size:15px;padding:8px 14px;border-width:2px;border-radius:14px}
+#geo,#rmap,#pick{background:#2a2a2a;position:relative;overflow:hidden}
+.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-tile-container,.leaflet-pane>svg,.leaflet-pane>canvas,.leaflet-layer{position:absolute;left:0;top:0}
+.leaflet-tile{visibility:hidden;user-select:none}.leaflet-tile-loaded{visibility:inherit}
+.leaflet-pane{z-index:400}.leaflet-tile-pane{z-index:200}.leaflet-overlay-pane{z-index:400}.leaflet-marker-pane{z-index:600}.leaflet-tooltip-pane{z-index:650}.leaflet-popup-pane{z-index:700}
+.leaflet-zoom-animated{transform-origin:0 0}
+.leaflet-top,.leaflet-bottom{position:absolute;z-index:1000;pointer-events:none}
+.leaflet-top{top:0}.leaflet-right{right:0}.leaflet-bottom{bottom:0}.leaflet-left{left:0}
+.leaflet-control{position:relative;z-index:800;pointer-events:auto;float:left;clear:both;margin:10px 0 0 10px}
+.leaflet-right .leaflet-control{float:right;margin:10px 10px 0 0}
+.leaflet-bottom .leaflet-control{margin-bottom:10px}
+.leaflet-interactive{cursor:pointer}
+.leaflet-tooltip{position:absolute;padding:2px 7px;background:#fff;color:#222;border-radius:6px;white-space:nowrap;pointer-events:none;font-weight:800;font-size:12px}
+.leaflet-popup{position:absolute}.leaflet-popup-content-wrapper{background:#fff;color:#222;border-radius:12px}.leaflet-popup-content{margin:10px 14px}.leaflet-popup-tip-container{display:none}.leaflet-popup-close-button{position:absolute;top:4px;right:8px;color:#888;text-decoration:none}
+.leaflet-control-layers{background:#fff;color:#222;border-radius:8px;padding:6px 10px;font-size:13px}
+.leaflet-control-layers label{display:block}
+.leaflet-control-zoom a{display:block;width:30px;height:30px;line-height:30px;text-align:center;background:#fff;color:#222;text-decoration:none;font-weight:700;border-bottom:1px solid #ccc}
+.leaflet-control-attribution{background:#fffb;color:#333;font-size:11px;padding:0 5px}
+#geo{height:420px;border-radius:16px;border:2px solid #333}
+#pick{height:200px;border-radius:12px;border:2px solid #333}
+#map{width:100%;height:auto;background:#111;border-radius:16px;border:2px solid #333}
+</style>
+</head>
+<body>
+<main>
+<h1><span class="g">PASOS</span><br><span class="l">CROMÁTICOS</span></h1>
+<p class="sub">Un archivo colectivo de cómo miramos la ciudad cuando el azar elige el color.</p>
+
+<div class="menu">
+<a class="btn" href="#cartas">sacar carta</a>
+<a class="btn" href="#camino">el camino</a>
+<a class="btn" href="#deriva">mapa</a>
+<a class="btn" href="#galeria">archivo</a>
+</div>
+
+<details open><summary>¿Cómo se juega?</summary>
+<ul>
+<li>Sacá una carta del mazo.</li>
+<li><b>El color</b> es el filtro: mientras caminás, solo mirás ese color.</li>
+<li><b>El número</b> son las cuadras que caminás y las fotos que tenés que sacar.</li>
+<li>Número <b>par</b>: girás a la <b>derecha</b>. Número <b>impar</b>: a la <b>izquierda</b>.</li>
+<li>En el mapa de <b>Tus cuadras</b> marcás el recorrido y subís una foto por cuadra: cada cuadra completada se <b>pinta del color</b> de tu carta.</li>
+<li>Algunas cartas traen un objetivo o una consigna; otras son de libre elección.</li>
+<li>Cada foto es un <b>fragmento</b> de un relato colectivo: le ponés un título y, si querés, escribís unas líneas (¿qué no habrías visto sin esta carta?).</li>
+<li>Podés <b>continuar</b> el fragmento de otra persona, o enlazar otros escribiendo <b>[[título]]</b> en tu texto. Si ese título todavía no existe, el enlace queda en <span style="color:#ff6b6b">rojo</span>: es una invitación a salir a buscarlo.</li>
+<li>En el archivo podés tocar <b>leer el relato</b> para recorrer los fragmentos de uno en uno.</li>
+</ul></details>
+<details><summary>La idea</summary>
+<p>Caminar buscando solo rojo cambia lo que ves. En la deriva original, la ciudad te lleva; acá el azar viene de una carta. ¿Qué pasa cuando alguien de afuera decide el color y el giro? Cada color plantea una tensión (lo que advierte, lo que crece, lo que se mueve) y cada camino queda registrado como una secuencia de giros. El archivo no mide quién subió más: muestra cómo miró el grupo el barrio.</p></details>
+<details><summary>Niveles</summary>
+<p>El camino tiene 10 niveles y se completa con 50 fotos. Al llegar, podés descargar tu recorrido. Las fotos son públicas: por favor no subas rostros reconocibles sin permiso.</p></details>
+
+<div class="nick">
+<input type="text" id="nick" maxlength="20" placeholder="tu apodo (opcional)">
+<button class="btn" id="saveNick">guardar</button>
+</div>
+
+<h2 id="cartas">Tu carta</h2>
+<div class="cardwrap">
+<div class="card empty" id="card">Tocá "nueva carta" para empezar la deriva</div>
+<div class="info" id="info" style="display:none"></div>
+<div class="menu">
+<button class="btn" id="draw">nueva carta</button>
+<button class="btn" id="upBtn" disabled>subir foto</button>
+</div>
+<input type="file" id="file" accept="image/*" hidden>
+<div id="form" hidden>
+<img id="prev" alt="vista previa">
+<input type="text" id="ftitle" maxlength="40" placeholder="título del fragmento (ej: La puerta verde)">
+<textarea id="ftext" rows="4" maxlength="400" placeholder="Opcional: unas líneas. ¿Qué no habrías visto sin esta carta? Podés enlazar otros fragmentos con [[título]]"></textarea>
+<div id="pick"></div><div class="note" id="pickNote">Tocá el mapa para marcar dónde sacaste la foto</div>
+<select id="from"></select>
+<div class="menu"><button class="btn" id="pub">publicar fragmento</button><button class="btn" id="cancel">cancelar</button></div>
+<div class="note">Las fotos son públicas: evitá rostros reconocibles sin permiso.</div>
+</div>
+<div class="note" id="status"></div>
+<div class="info" id="route" hidden style="max-width:560px"><b>Tus cuadras</b>
+<div class="note" id="rNote"></div>
+<div id="rmap"></div>
+<div class="menu" id="rlist"></div>
+<div class="menu"><button class="btn sm" id="rUndo">deshacer punto</button><button class="btn sm" id="rReset">reiniciar</button></div></div>
+</div>
+
+<h2 id="camino">El camino</h2>
+<svg id="path" viewBox="0 0 600 720" role="img" aria-label="Camino de niveles"></svg>
+<p class="note" id="lvlNote"></p>
+<div class="menu"><button class="btn" id="lam" style="display:none">descargar mi recorrido</button></div>
+
+<section id="lectura" hidden><h2>Fragmento</h2><article class="frag" id="frag"></article></section>
+
+<h2 id="deriva">Mapa de la deriva</h2>
+<div id="geo"></div>
+<p class="note" id="geoNote"></p>
+
+<h2 id="mapa">Red del relato</h2>
+<svg id="map" viewBox="0 0 600 200" role="img" aria-label="Mapa de fragmentos enlazados"></svg>
+<p class="note">Línea llena: "continúa desde". Línea punteada: enlace [[ ]] dentro del texto. Tocá un nodo para leerlo.</p>
+
+<h2 id="galeria">Índice de fragmentos</h2>
+<div class="menu"><button class="btn" id="read">leer el relato</button></div>
+<div class="gal" id="gal"></div>
+<div class="menu"><button class="btn" id="more" style="display:none">ver más fotos</button></div>
+</main>
+
+<script>
+var FB={
+ apiKey:"AIzaSyAMFE0Lo-RuGLYKc2Lh-G0FJgun9mb7Fd8",
+ authDomain:"pasos-cromaticos.firebaseapp.com",
+ projectId:"pasos-cromaticos",
+ storageBucket:"pasos-cromaticos.firebasestorage.app",
+ messagingSenderId:"507892241832",
+ appId:"1:507892241832:web:39cbc60f6698db4007b99d"
+};
+
+var COL={rojo:"#ff4b4b",amarillo:"#ffcf33",verde:"#2fd27a",azul:"#3d8bff"};
+var MEAN={rojo:"lo que advierte o prohíbe",amarillo:"lo que llama la atención",verde:"lo que crece a pesar del cemento",azul:"lo que se mueve o se aleja"};
+var OBJ={
+rojo:["Cosas rojas: carteles, autos o puertas","Algo rojo viejo o gastado","Un detalle rojo muy chiquito"],
+amarillo:["Cosas amarillas: flores, pintura o señales","Algo amarillo en el piso","Un amarillo que no esperabas"],
+verde:["Plantas y árboles de la cuadra","Algo verde hecho por humanos","Un verde que se cuela entre el cemento"],
+azul:["Edificios o paredes azules","Algo azul que se mueva","Un cielo azul entre cables"]};
+var NARR=["Algo que alguien dejó abandonado","Un lugar donde pasó algo que no sabés","Una puerta que nunca abrirías","Algo que alguien escribió para nadie","Un objeto que parece esperar a alguien"];
+var LV=[3,6,10,14,19,24,30,36,43,50];
+var LIM=60;
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})};
+var S={uid:null,name:"",card:null,got:0,photos:[],players:{}};
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+function giroOf(p){return p.turn||(p.num%2===0?"derecha":"izquierda")}
+
+var fdb=null,fberr="";
+try{
+ if(!window.firebase){fberr="no se cargaron los scripts de Firebase (revisá la conexión a internet o desactivá el bloqueador de anuncios)"}
+ else{firebase.initializeApp(FB);fdb=firebase.firestore()}
+}catch(e){fdb=null;fberr="error al iniciar Firebase: "+(e.message||e)}
+function fbmsg(e){var c=(e&&e.code)||"";return "Firebase: "+(c==="permission-denied"?"faltan publicar las reglas de Firestore":(c==="failed-precondition"||c==="not-found")?"falta crear la base Firestore Database en tu proyecto":c==="unavailable"?"sin conexión con Firebase":((e&&e.message)||c||"error desconocido"))}
+
+S.uid=ls("d_uid")||("u"+Math.random().toString(36).slice(2,10));ls("d_uid",S.uid);
+S.name=ls("d_name")||"";$("#nick").value=S.name;
+try{S.card=JSON.parse(ls("d_card")||"null");S.got=+ls("d_got")||0}catch(e){}
+
+function rebuildPlayers(){
+ S.players={};
+ S.photos.forEach(function(p){var k=S.players[p.uid]||(S.players[p.uid]={n:0,name:p.name});k.n++;k.name=p.name});
+}
+function saveLocal(){
+ try{localStorage.setItem("d_photos",JSON.stringify(S.photos.slice(0,40)))}
+ catch(e){$("#status").textContent="La memoria del navegador está llena"}
+}
+if(!fdb){
+ try{S.photos=JSON.parse(ls("d_photos")||"[]").map(function(p,i){p.id=p.id||"l"+p.ts+i;return p})}catch(e){S.photos=[]}
+ rebuildPlayers();
+}
+
+$("#saveNick").onclick=function(){S.name=$("#nick").value.trim().slice(0,20);ls("d_name",S.name);$("#status").textContent="Apodo guardado"};
+
+function newCard(){
+ var cs=Object.keys(COL),c=cs[Math.floor(Math.random()*4)],n=1+Math.floor(Math.random()*9);
+ var o=Math.random()<0.55?OBJ[c][Math.floor(Math.random()*3)]:NARR[Math.floor(Math.random()*NARR.length)];
+ S.card={c:c,n:n,o:o};S.got=0;S.blk=null;S.route={pts:[],done:[]};saveRoute();ls("d_card",JSON.stringify(S.card));ls("d_got","0");renderCard(true);
+}
+function renderCard(anim){
+ var el=$("#card"),k=S.card;
+ if(!k){return}
+ el.className="card"+(anim?" flip":"");el.style.background=COL[k.c];el.style.borderStyle="solid";el.style.borderColor="#fff";
+ el.innerHTML='<div class="ct">'+k.c+'</div><div class="cm">'+MEAN[k.c]+'</div><div class="n">'+k.n+'</div><div class="co">'+(k.o?esc(k.o):"Libre elección: elegí qué fotografiar de este color")+'</div><div class="cd">'+k.n+' cuadras · '+k.n+' fotos<br>Girá a la '+(k.n%2===0?"derecha":"izquierda")+'</div>';
+ var i=$("#info");i.style.display="block";
+ i.innerHTML='<div class="bar"><i style="width:'+Math.min(100,S.got/k.n*100)+'%"></i></div><div class="note">'+Math.min(S.got,k.n)+' / '+k.n+' fotos de esta carta</div>';
+ $("#upBtn").disabled=false;renderRoute();
+}
+$("#draw").onclick=newCard;
+$("#upBtn").onclick=function(){S.blk=null;$("#file").click()};
+
+function resize(f){return new Promise(function(ok,no){
+ var r=new FileReader();r.onerror=no;r.onload=function(){var im=new Image();im.onerror=no;im.onload=function(){
+  var m=640,s=Math.min(1,m/Math.max(im.width,im.height)),cv=document.createElement("canvas");
+  cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+  ok(cv.toDataURL("image/jpeg",0.6))};im.src=r.result};r.readAsDataURL(f)})}
+
+function byId(){var m={};S.photos.forEach(function(p){m[p.id]=p});return m}
+function norm(s){return String(s).trim().toLowerCase()}
+function findT(t){t=norm(t);return S.photos.find(function(p){return p.title&&norm(p.title)===t})}
+function linkify(raw){return String(raw).split(/(\[\[[^\]]{1,40}\]\])/).map(function(x){
+ var m=x.match(/^\[\[([^\]]+)\]\]$/);if(!m)return esc(x).replace(/\n/g,"<br>");
+ var q=findT(m[1]);
+ return q?'<a href="#f/'+esc(q.id)+'">'+esc(m[1])+'</a>':'<a class="red" href="#cartas" data-t="'+esc(m[1])+'">'+esc(m[1])+'</a>'}).join("")}
+function fillFrom(){
+ var sel=$("#from"),v=S.wantFrom||sel.value;
+ sel.innerHTML='<option value="">— empiezo un relato nuevo —</option>'+S.photos.filter(function(p){return p.title}).map(function(p){return'<option value="'+esc(p.id)+'">Continúa: '+esc(p.title)+'</option>'}).join("");
+ sel.value=v||"";
+}
+
+$("#file").onchange=async function(e){
+ var f=e.target.files[0];e.target.value="";
+ if(!S.card||!f)return;
+ try{S.pending=await resize(f)}catch(err){$("#status").textContent="No pude leer esa foto";return}
+ $("#prev").src=S.pending;$("#ftitle").value=S.wantTitle||"";fillFrom();
+ $("#form").hidden=false;$("#form").scrollIntoView({behavior:"smooth",block:"center"});openPick();
+ if(pk&&S.blk!=null&&S.route.pts[S.blk+1]){var A=S.route.pts[S.blk],B=S.route.pts[S.blk+1],mid=[(A.lat+B.lat)/2,(A.lng+B.lng)/2];pk.setView(mid,17);setPick(mid)}
+};
+function closeForm(){S.blk=null;S.pending=null;S.wantTitle=S.wantFrom=null;$("#form").hidden=true}
+$("#cancel").onclick=closeForm;
+$("#pub").onclick=async function(){
+ var title=$("#ftitle").value.trim().slice(0,40),text=$("#ftext").value.trim().slice(0,400),from=$("#from").value;
+ if(!title){$("#status").textContent="Poné un título para el fragmento";return}
+ if(findT(title)){$("#status").textContent="Ya existe un fragmento con ese título, elegí otro";return}
+ if(!S.name){S.name=($("#nick").value.trim()||"Jugador "+S.uid.slice(1,4)).slice(0,20);ls("d_name",S.name)}
+ var k=S.card,doc={uid:S.uid,name:S.name,img:S.pending,color:k.c,num:k.n,obj:k.o||"libre",turn:k.n%2===0?"derecha":"izquierda",title:title,text:text,from:from,ts:Date.now()};if(S.pos){doc.lat=S.pos.lat;doc.lng=S.pos.lng}
+ if(S.blk!=null&&S.route.pts[S.blk+1]){var a0=S.route.pts[S.blk],b0=S.route.pts[S.blk+1];doc.seg=[a0.lat,a0.lng,b0.lat,b0.lng];doc.blk=S.blk+1}
+ $("#pub").disabled=true;$("#status").textContent="Publicando...";
+ try{
+  if(fdb){
+   var b=fdb.batch(),r=fdb.collection("photos").doc();
+   b.set(r,doc);
+   b.set(fdb.collection("players").doc(S.uid),{name:S.name,n:firebase.firestore.FieldValue.increment(1)},{merge:true});
+   await b.commit();doc.id=r.id;
+  }else{doc.id="l"+doc.ts;S.photos.unshift(doc);saveLocal();rebuildPlayers();renderAll()}
+ }catch(err){$("#status").textContent="No se pudo publicar. "+fbmsg(err);$("#pub").disabled=false;return}
+ $("#pub").disabled=false;$("#ftext").value="";closeForm();
+ if(doc.blk){S.route.done[doc.blk-1]=true;saveRoute()}
+ S.got++;ls("d_got",String(S.got));
+ $("#status").textContent=S.got>=k.n?"¡Carta completa! Podés sacar otra.":"Fragmento publicado";
+ renderCard(false);location.hash="#f/"+doc.id;
+};
+document.addEventListener("click",function(e){
+ var a=e.target.closest("a.red");if(a){S.wantTitle=a.dataset.t;$("#status").textContent="Falta escribir «"+a.dataset.t+"». Sacá una carta, caminá y buscalo."}
+ var c=e.target.closest("#cont");if(c){S.wantFrom=c.dataset.id;$("#status").textContent="Tu próxima foto va a continuar ese fragmento.";location.hash="#cartas"}
+});
+
+var pk=null,pm=null,gm=null,gl=null,HOME=[-34.6095,-58.5625],CABA=L_B();
+function L_B(){return[[-35.0,-59.0],[-34.2,-57.9]]}
+function inCABA(ll){return ll[0]>=CABA[0][0]&&ll[0]<=CABA[1][0]&&ll[1]>=CABA[0][1]&&ll[1]<=CABA[1][1]}
+function tiles(m){
+ var E="https://server.arcgisonline.com/ArcGIS/rest/services/";
+ var imagery=L.tileLayer(E+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:20,maxNativeZoom:18,attribution:"Imágenes © Esri"}),errs=0;
+ var sat=L.layerGroup([
+  imagery,
+  L.tileLayer(E+"Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{maxZoom:20,maxNativeZoom:18,opacity:.9})
+ ]).addTo(m);
+ var osm=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"});
+ imagery.on("tileerror",function(){errs++;if(errs===4&&!m._fb){m._fb=true;m.removeLayer(sat);osm.addTo(m)}});
+ L.control.layers({"Satélite":sat,"Calles":osm},null,{collapsed:false}).addTo(m);
+}
+function setPick(ll){
+ ll=L.latLng(ll);S.pos=ll;
+ if(pm)pm.setLatLng(ll);else pm=L.circleMarker(ll,{radius:11,color:"#fff",weight:3,fillColor:COL[S.card.c],fillOpacity:1}).addTo(pk);
+ $("#pickNote").textContent="Ubicación marcada (tocá otro punto para moverla)";
+}
+function openPick(){
+ if(!window.L){$("#pick").style.display="none";return}
+ if(!pk){pk=L.map("pick",{minZoom:10}).setView(HOME,15);tiles(pk);pk.on("click",function(e){setPick(e.latlng)})}
+ S.pos=null;if(pm){pm.remove();pm=null}
+ $("#pickNote").textContent="Tocá el mapa para marcar dónde sacaste la foto";
+ setTimeout(function(){pk.invalidateSize()},50);
+ if(navigator.geolocation)navigator.geolocation.getCurrentPosition(function(p){var ll=[p.coords.latitude,p.coords.longitude];if(S.pos)return;if(inCABA(ll)){pk.setView(ll,17);setPick(ll)}else{$("#pickNote").textContent="Estás lejos de la zona de juego: tocá el mapa para marcar el punto"}},function(){},{timeout:8000});
+}
+function renderGeo(){
+ if(!window.L){$("#geoNote").textContent="No se pudo cargar el mapa";return}
+ if(!gm){gm=L.map("geo",{minZoom:10}).setView(HOME,15);tiles(gm);gl=L.layerGroup().addTo(gm)}
+ gl.clearLayers();
+ var m=byId(),pts=[],ps=S.photos.filter(function(p){return p.id&&p.title&&typeof p.lat==="number"});
+ S.photos.forEach(function(p){if(p.seg&&p.seg.length===4)L.polyline([[p.seg[0],p.seg[1]],[p.seg[2],p.seg[3]]],{color:COL[p.color]||"#fff",weight:8,opacity:.95,lineCap:"round",lineJoin:"round"}).addTo(gl)});
+ ps.forEach(function(p){
+  var ll=[p.lat,p.lng],par=m[p.from];pts.push(ll);
+  if(par&&typeof par.lat==="number")L.polyline([[par.lat,par.lng],ll],{color:"#fff",weight:2,dashArray:"6 6"}).addTo(gl);
+  L.circleMarker(ll,{radius:6,color:"#fff",weight:2,fillColor:COL[p.color]||"#fff",fillOpacity:1}).addTo(gl).bindPopup("<b>"+esc(p.title)+'</b><br><a href="#f/'+esc(p.id)+'">leer fragmento</a>');
+ });
+ $("#geoNote").textContent=ps.length?ps.length+" fragmentos en el mapa. La línea punteada une cada fragmento con el que continúa. Las cuadras pintadas son tramos ya caminados.":"Todavía no hay fragmentos con ubicación.";
+}
+
+try{S.route=JSON.parse(ls("d_route")||"null")}catch(e){}
+if(!S.route||!S.route.pts)S.route={pts:[],done:[]};
+var rm=null,rl=null;
+function saveRoute(){ls("d_route",JSON.stringify(S.route))}
+function renderRoute(){
+ var box=$("#route");
+ if(!S.card||!window.L){box.hidden=true;return}
+ box.hidden=false;
+ if(!rm){
+  rm=L.map("rmap",{minZoom:10}).setView(HOME,15);tiles(rm);rl=L.layerGroup().addTo(rm);
+  rm.on("click",function(e){var r=S.route;if(!S.card||r.pts.length>S.card.n)return;r.pts.push({lat:e.latlng.lat,lng:e.latlng.lng});saveRoute();renderRoute()});
+ }
+ setTimeout(function(){rm.invalidateSize()},50);
+ var r=S.route,n=S.card.n,col=COL[S.card.c],list="",nd=0;
+ rl.clearLayers();
+ r.pts.forEach(function(p,i){L.circleMarker(p,{radius:i?4:8,color:"#fff",weight:2,fillColor:col,fillOpacity:1}).addTo(rl)});
+ for(var i=0;i<n&&i<r.pts.length-1;i++){
+  var done=!!r.done[i];if(done)nd++;
+  L.polyline([r.pts[i],r.pts[i+1]],{color:col,weight:done?8:5,opacity:done?.95:.9,dashArray:done?null:"8 8",lineCap:"round"}).addTo(rl).bindTooltip(String(i+1),{permanent:true,direction:"center"});
+  list+=done?'<span class="chip">✓ cuadra '+(i+1)+'</span>':'<button class="btn sm" data-b="'+i+'">cuadra '+(i+1)+': subir foto</button>';
+ }
+ $("#rlist").innerHTML=list;
+ var k=r.pts.length;
+ $("#rNote").textContent=nd===n?"¡Todas tus cuadras están pintadas de "+S.card.c+"!":k===0?"Tocá el mapa en el punto donde empezás a caminar":k<=n?"Tocá el final de la cuadra "+k+" ("+(n+1-k)+" toques más)":"Tus "+n+" cuadras están marcadas ("+nd+"/"+n+" con foto). Tocá una para subir su foto; al completarla se pinta de "+S.card.c+".";
+}
+$("#rUndo").onclick=function(){var r=S.route;if(r.pts.length){r.pts.pop();r.done.length=Math.min(r.done.length,Math.max(0,r.pts.length-1));saveRoute();renderRoute()}};
+$("#rReset").onclick=function(){S.route={pts:[],done:[]};saveRoute();renderRoute()};
+document.addEventListener("click",function(e){var b=e.target.closest("[data-b]");if(b){S.blk=+b.dataset.b;$("#file").click()}});
+
+var RD={on:false,t:null,i:-1};
+function seq(){return S.photos.filter(function(p){return p.id&&p.title}).sort(function(a,b){return a.ts-b.ts})}
+function goR(d){var a=seq();if(!a.length)return;RD.i=(RD.i+d+a.length)%a.length;location.hash="#f/"+a[RD.i].id}
+function timerR(){clearInterval(RD.t);RD.t=setInterval(function(){goR(1)},9000)}
+function stopRD(){RD.on=false;clearInterval(RD.t)}
+$("#read").onclick=function(){if(!seq().length)return;RD.on=true;RD.i=-1;goR(1);timerR()};
+document.addEventListener("click",function(e){
+ var r=e.target.closest("[data-r]");
+ if(r){var v=+r.dataset.r;if(v===0){stopRD();route()}else{goR(v);timerR()}return}
+ if(RD.on&&e.target.closest("figure,a.chip,#map a,#geo a"))stopRD();
+});
+
+function renderFrag(id){
+ var m=byId(),p=m[id],el=$("#frag");
+ if(!p){el.innerHTML='<p class="note">Ese fragmento no existe (todavía).</p>';return}
+ var par=m[p.from],kids=S.photos.filter(function(x){return x.from===p.id}),t="[["+norm(p.title||"\u0000")+"]]";
+ var back=S.photos.filter(function(x){return x.id!==p.id&&x.from!==p.id&&x.id!==p.from&&(x.text||"").toLowerCase().indexOf(t)>-1});
+ var li=function(a){return a.map(function(x){return'<a class="chip" href="#f/'+esc(x.id)+'">'+esc(x.title||"sin título")+'</a>'}).join("")};
+ el.innerHTML='<img src="'+esc(p.img)+'" alt="" style="border-color:'+(COL[p.color]||"#fff")+'"><h3>'+esc(p.title||"Sin título")+'</h3>'
+ +'<div class="meta">'+esc(p.name||"Jugador")+' · carta '+esc(p.color)+' '+(+p.num||"")+' · giró a la '+esc(giroOf(p))+(p.obj&&p.obj!=="libre"?' · «'+esc(p.obj)+'»':"")+'</div>'
+ +(p.text?'<p>'+linkify(p.text)+'</p>':"")
+ +(par?'<div class="lbl">Viene de</div>'+li([par]):"")
+ +(kids.length?'<div class="lbl">Continúa en</div>'+li(kids):"")
+ +(back.length?'<div class="lbl">Mencionado en</div>'+li(back):"")
+ +'<div class="menu"><button class="btn" id="cont" data-id="'+esc(p.id)+'">continuar este fragmento</button></div>'
+ +(RD.on?'<div class="menu"><button class="btn sm" data-r="-1">◀</button><button class="btn sm" data-r="0">parar lectura</button><button class="btn sm" data-r="1">▶</button></div>':"");
+}
+function route(){
+ var m=location.hash.match(/^#f\/(.+)$/);
+ if(m){$("#lectura").hidden=false;renderFrag(decodeURIComponent(m[1]))}else $("#lectura").hidden=true;
+}
+window.addEventListener("hashchange",function(){route();if(location.hash.indexOf("#f/")===0)$("#lectura").scrollIntoView({behavior:"smooth"})});
+
+function renderMap(){
+ var m=byId(),ps=S.photos.filter(function(p){return p.id&&p.title}),svg=$("#map");
+ if(!ps.length){svg.innerHTML="";return}
+ var dep={};
+ function d(p){if(dep[p.id]!==undefined)return dep[p.id];dep[p.id]=0;return dep[p.id]=m[p.from]?1+d(m[p.from]):0}
+ ps.forEach(d);
+ var cols={},mx=0;
+ ps.slice().sort(function(a,b){return a.ts-b.ts}).forEach(function(p){var k=dep[p.id];(cols[k]=cols[k]||[]).push(p);mx=Math.max(mx,k)});
+ var rows=Math.max.apply(null,Object.keys(cols).map(function(k){return cols[k].length})),H=Math.max(200,rows*56+40),pos={},out="";
+ Object.keys(cols).forEach(function(k){cols[k].forEach(function(p,i){pos[p.id]={x:50+(mx?k*500/mx:250),y:20+(i+.5)*(H-40)/cols[k].length}})});
+ ps.forEach(function(p){
+  var a=pos[p.id];
+  if(pos[p.from])out+='<line x1="'+pos[p.from].x+'" y1="'+pos[p.from].y+'" x2="'+a.x+'" y2="'+a.y+'" stroke="#888" stroke-width="2"/>';
+  (p.text||"").replace(/\[\[([^\]]+)\]\]/g,function(x,t){var q=findT(t);if(q&&pos[q.id]&&q.id!==p.id)out+='<line x1="'+a.x+'" y1="'+a.y+'" x2="'+pos[q.id].x+'" y2="'+pos[q.id].y+'" stroke="#ffc1d9" stroke-width="1.5" stroke-dasharray="4 4"/>';return x});
+ });
+ ps.forEach(function(p){var a=pos[p.id],t=p.title.length>14?p.title.slice(0,13)+"…":p.title;
+  out+='<a href="#f/'+esc(p.id)+'"><circle cx="'+a.x+'" cy="'+a.y+'" r="14" fill="'+(COL[p.color]||"#fff")+'" stroke="#fff" stroke-width="2"/><text x="'+a.x+'" y="'+(a.y+28)+'" text-anchor="middle" font-size="11" fill="#ddd" font-family="Outfit,sans-serif">'+esc(t)+'</text></a>'});
+ svg.setAttribute("viewBox","0 0 600 "+H);svg.innerHTML=out;
+}
+
+function mine(){return (S.players[S.uid]||{}).n||0}
+function renderPath(){
+ var svg=$("#path"),rows=6,d="M 80 70",y;
+ for(var r=0;r<rows;r++){y=70+r*115;
+  if(r>0){d+=(r%2?" A 57 57 0 0 1 520 ":" A 57 57 0 0 0 80 ")+y}
+  d+=(r%2?" H 80":" H 520");
+ }
+ var done=mine(),cur=LV.findIndex(function(t){return done<t});
+ svg.innerHTML='<path id="road" d="'+d+'" fill="none" stroke="#f6ecd6" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/><path d="'+d+'" fill="none" stroke="#2b2118" stroke-width="3" stroke-dasharray="3 12" stroke-linecap="round"/>';
+ var road=svg.querySelector("#road"),RL=road.getTotalLength(),n=LV.length,cs=["#ff4b4b","#ffcf33","#2fd27a","#3d8bff"],out="";
+ for(var i=0;i<=n;i++){
+  var p=road.getPointAtLength(RL*(i+0.4)/(n+0.8)),fin=i===n,ok=!fin&&done>=LV[i],isCur=i===cur,
+  fill=fin?(cur===-1?"#ffcf33":"#3a3a3a"):(ok?cs[i%4]:"#3a3a3a");
+  out+='<g class="'+(isCur?"pulse":"")+'"><circle cx="'+p.x+'" cy="'+p.y+'" r="25" fill="'+fill+'" stroke="#2b2118" stroke-width="4"/><text x="'+p.x+'" y="'+(p.y+7)+'" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="900" font-style="italic" font-size="'+(fin?15:20)+'" fill="'+(ok||(fin&&cur===-1)?"#2b2118":"#999")+'">'+(fin?"FIN":i+1)+'</text>'+(isCur?'<text x="'+p.x+'" y="'+(p.y-34)+'" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="800" font-size="13" fill="#ffc1d9">'+(LV[i]-done)+' fotos</text>':"")+'</g>';
+ }
+ svg.insertAdjacentHTML("beforeend",out);
+ $("#lvlNote").textContent=cur===-1?"¡Llegaste al final del camino!":"Tenés "+done+" fotos. Nivel "+(cur+1)+" de "+n+": faltan "+(LV[cur]-done)+".";
+ $("#lam").style.display=done>=LV[LV.length-1]?"inline-block":"none";
+}
+function renderGal(){
+ var a=S.photos.filter(function(p){return p.id&&typeof p.img==="string"&&p.img.indexOf("data:image/jpeg")===0}).sort(function(a,b){return b.ts-a.ts}).slice(0,LIM);
+ $("#more").style.display=(fdb&&S.photos.length>=LIM)?"inline-block":"none";
+ $("#gal").innerHTML=a.length?a.map(function(p){var c=COL[p.color]||"#fff";return'<figure style="border-color:'+c+'" data-id="'+esc(p.id)+'"><img loading="lazy" src="'+p.img+'" alt="foto"><figcaption><b>'+esc(p.title||"Sin título")+'</b><br>'+esc(p.name||"Jugador")+'</figcaption></figure>'}).join(""):'<p class="note">Acá van a aparecer los fragmentos de todos los jugadores.</p>';
+}
+$("#gal").onclick=function(e){var f=e.target.closest("figure");if(f)location.hash="#f/"+f.dataset.id};
+
+function ld(src){return new Promise(function(r){var im=new Image();im.onload=function(){r(im)};im.onerror=function(){r(null)};im.src=src})}
+$("#lam").onclick=async function(){
+ var b=this;b.disabled=true;b.textContent="Armando...";
+ try{
+  var arr;
+  if(fdb){var sn=await fdb.collection("photos").where("uid","==",S.uid).get();arr=sn.docs.map(function(d){return d.data()})}
+  else arr=S.photos.filter(function(p){return p.uid===S.uid});
+  arr.sort(function(a,b){return a.ts-b.ts});
+  var W=1080,pad=40,gap=12,cols=4,cell=(W-2*pad-3*gap)/cols,per=22,lines=Math.ceil(arr.length/per);
+  var st=Math.ceil(arr.length/12),pics=arr.filter(function(_,i){return i%st===0}).slice(0,12);
+  var rows=Math.ceil(pics.length/cols),y0=330+lines*52,H=y0+rows*(cell+gap)+130;
+  var cv=document.createElement("canvas");cv.width=W;cv.height=H;var g=cv.getContext("2d");
+  g.fillStyle="#0b0b0b";g.fillRect(0,0,W,H);g.textAlign="center";
+  g.font="italic 900 90px Outfit,sans-serif";g.fillStyle="#9be02b";g.fillText("PASOS",W/2,110);
+  g.font="italic 900 76px Outfit,sans-serif";g.fillStyle="#e0b0f5";g.fillText("CROMÁTICOS",W/2,195);
+  g.font="700 34px Outfit,sans-serif";g.fillStyle="#fff";g.fillText((S.name||"Jugador")+" · "+arr.length+" fotos",W/2,250);
+  g.font="500 26px Outfit,sans-serif";g.fillStyle="#bbb";g.fillText("Mi recorrido: ▶ derecha · ◀ izquierda",W/2,295);
+  g.textAlign="left";g.font="700 40px Outfit,sans-serif";
+  arr.forEach(function(p,i){g.fillStyle=COL[p.color]||"#fff";g.fillText(giroOf(p)==="derecha"?"▶":"◀",pad+(i%per)*45,350+Math.floor(i/per)*52)});
+  var ims=await Promise.all(pics.map(function(p){return ld(p.img)}));
+  ims.forEach(function(im,i){if(!im)return;var x=pad+(i%cols)*(cell+gap),y=y0+Math.floor(i/cols)*(cell+gap),m=Math.min(im.width,im.height);
+   g.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,x,y,cell,cell);g.strokeStyle=COL[pics[i].color]||"#fff";g.lineWidth=6;g.strokeRect(x,y,cell,cell)});
+  g.textAlign="center";g.font="700 28px Outfit,sans-serif";g.fillStyle="#ffc1d9";g.fillText(location.host+location.pathname,W/2,H-50);
+  cv.toBlob(function(bl){var a=document.createElement("a");a.href=URL.createObjectURL(bl);a.download="mi-recorrido-pasos-cromaticos.png";document.body.appendChild(a);a.click();a.remove()},"image/png");
+ }catch(e){$("#status").textContent="No se pudo armar la lámina. "+fbmsg(e)}
+ b.disabled=false;b.textContent="descargar mi recorrido";
+};
+
+function renderAll(){renderPath();renderGal();renderMap();renderGeo();route()}
+
+renderAll();if(S.card)renderCard(false);
+
+if(fdb){
+ var unP=null;
+ var listen=function(){if(unP)unP();unP=fdb.collection("photos").orderBy("ts","desc").limit(LIM).onSnapshot(function(s){
+  S.photos=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});renderAll();
+  if(!S.ok){S.ok=1;$("#status").textContent="Conectado a Firebase ✓"}
+ },function(e){$("#status").textContent=fbmsg(e)})};
+ listen();
+ $("#more").onclick=function(){LIM+=60;listen()};
+ fdb.collection("players").onSnapshot(function(s){
+  S.players={};s.docs.forEach(function(d){S.players[d.id]=d.data()});renderAll();
+ },function(e){$("#status").textContent=fbmsg(e)});
+}else{
+ $("#status").textContent="Modo local ("+fberr+"). Las fotos no se comparten.";
+}
+</script>
+</body>
+</html>
