@@ -53,6 +53,8 @@ input[type=text]{font:700 17px Outfit,sans-serif;padding:11px 14px;border-radius
 .gal img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
 .gal figcaption{font-size:12px;padding:6px 8px;color:#ddd}
 .note{color:#aaa;font-size:14px;text-align:center}
+.note.warn{color:#ffcf33;font-weight:700}
+.note.ok{color:#2fd27a}
 a{color:#7fb2ff}a.red{color:#ff6b6b}
 .frag{background:#161616;border:2px solid #333;border-radius:16px;padding:16px}
 .frag img{width:100%;max-width:420px;display:block;margin:0 auto 12px;border-radius:12px;border:5px solid}
@@ -143,6 +145,7 @@ textarea,select{font:600 16px Outfit,sans-serif;padding:11px 14px;border-radius:
 <div class="note">Las fotos son públicas: evitá rostros reconocibles sin permiso.</div>
 </div>
 <div class="note" id="status"></div>
+<div class="note" id="conn"></div>
 <div class="info" id="route" hidden style="max-width:560px"><b>Tus cuadras</b>
 <div class="note" id="rNote"></div>
 <div id="rmap"></div>
@@ -200,9 +203,14 @@ function giroOf(p){return p.turn||(p.num%2===0?"derecha":"izquierda")}
 var fdb=null,fberr="";
 try{
  if(!window.firebase){fberr="no se cargaron los scripts de Firebase (revisá la conexión a internet o desactivá el bloqueador de anuncios)"}
- else{firebase.initializeApp(FB);fdb=firebase.firestore()}
+ else{
+  firebase.initializeApp(FB);
+  fdb=firebase.firestore();
+  /* Si la conexión normal se cuelga (redes, extensiones, algunos navegadores), usa otro método */
+  try{fdb.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){console.warn("settings:",e)}
+ }
 }catch(e){fdb=null;fberr="error al iniciar Firebase: "+(e.message||e)}
-function fbmsg(e){var c=(e&&e.code)||"";return "Firebase: "+(c==="permission-denied"?"faltan publicar las reglas de Firestore":(c==="failed-precondition"||c==="not-found")?"falta crear la base Firestore Database en tu proyecto":c==="unavailable"?"sin conexión con Firebase":((e&&e.message)||c||"error desconocido"))}
+function fbmsg(e){var c=(e&&e.code)||"";return "Firebase: "+(c==="timeout"?"el servidor no respondió y la foto NO se guardó. Revisá tu conexión, que exista Firestore Database, las reglas publicadas y que ningún bloqueador de anuncios esté activo":c==="permission-denied"?"faltan publicar las reglas de Firestore (o la foto es demasiado pesada)":(c==="failed-precondition"||c==="not-found")?"falta crear la base Firestore Database en tu proyecto":c==="unavailable"?"sin conexión con Firebase":((e&&e.message)||c||"error desconocido"))}
 
 S.uid=ls("d_uid")||("u"+Math.random().toString(36).slice(2,10));ls("d_uid",S.uid);
 S.name=ls("d_name")||"";$("#nick").value=S.name;
@@ -263,6 +271,7 @@ $("#file").onchange=async function(e){
  var f=e.target.files[0];e.target.value="";
  if(!S.card||!f)return;
  try{S.pending=await resize(f)}catch(err){$("#status").textContent="No pude leer esa foto";return}
+ $("#pub").disabled=false;
  $("#prev").src=S.pending;$("#ftitle").value=S.wantTitle||"";fillFrom();
  $("#form").hidden=false;$("#form").scrollIntoView({behavior:"smooth",block:"center"});openPick();
  if(pk&&S.blk!=null&&S.route.pts[S.blk+1]){var A=S.route.pts[S.blk],B=S.route.pts[S.blk+1],mid=[(A.lat+B.lat)/2,(A.lng+B.lng)/2];pk.setView(mid,17);setPick(mid)}
@@ -270,25 +279,39 @@ $("#file").onchange=async function(e){
 function closeForm(){S.blk=null;S.pending=null;S.wantTitle=S.wantFrom=null;$("#form").hidden=true}
 $("#cancel").onclick=closeForm;
 $("#pub").onclick=async function(){
+ var btn=$("#pub");
+ if(btn.disabled)return;
  var title=$("#ftitle").value.trim().slice(0,40),text=$("#ftext").value.trim().slice(0,400),from=$("#from").value;
  if(!title){$("#status").textContent="Poné un título para el fragmento";return}
  if(findT(title)){$("#status").textContent="Ya existe un fragmento con ese título, elegí otro";return}
  if(!S.name){S.name=($("#nick").value.trim()||"Jugador "+S.uid.slice(1,4)).slice(0,20);ls("d_name",S.name)}
  var k=S.card,doc={uid:S.uid,name:S.name,img:S.pending,color:k.c,num:k.n,obj:k.o||"libre",turn:k.n%2===0?"derecha":"izquierda",title:title,text:text,from:from,ts:Date.now()};if(S.pos){doc.lat=S.pos.lat;doc.lng=S.pos.lng}
  if(S.blk!=null&&S.route.pts[S.blk+1]){var a0=S.route.pts[S.blk],b0=S.route.pts[S.blk+1];doc.seg=[a0.lat,a0.lng,b0.lat,b0.lng];doc.blk=S.blk+1}
- $("#pub").disabled=true;$("#status").textContent="Publicando...";
+ btn.disabled=true;$("#status").textContent="Publicando...";
+ var timer=null;
  try{
   if(fdb){
    var b=fdb.batch(),r=fdb.collection("photos").doc();
    b.set(r,doc);
    b.set(fdb.collection("players").doc(S.uid),{name:S.name,n:firebase.firestore.FieldValue.increment(1)},{merge:true});
-   await b.commit();doc.id=r.id;
+   /* Espera la confirmación REAL del servidor, máximo 20 segundos */
+   await Promise.race([
+    b.commit(),
+    new Promise(function(_,rej){timer=setTimeout(function(){rej({code:"timeout"})},20000)})
+   ]);
+   clearTimeout(timer);
+   doc.id=r.id;
   }else{doc.id="l"+doc.ts;S.photos.unshift(doc);saveLocal();rebuildPlayers();renderAll()}
- }catch(err){$("#status").textContent="No se pudo publicar. "+fbmsg(err);$("#pub").disabled=false;return}
- $("#pub").disabled=false;$("#ftext").value="";closeForm();
+ }catch(err){
+  clearTimeout(timer);
+  console.error("Error al publicar:",err);
+  $("#status").textContent="No se pudo publicar. "+fbmsg(err);
+  btn.disabled=false;return
+ }
+ btn.disabled=false;$("#ftext").value="";closeForm();
  if(doc.blk){S.route.done[doc.blk-1]=true;saveRoute()}
  S.got++;ls("d_got",String(S.got));
- $("#status").textContent=S.got>=k.n?"¡Carta completa! Podés sacar otra.":"Fragmento publicado";
+ $("#status").textContent=S.got>=k.n?"¡Carta completa y guardada! Podés sacar otra.":"Fragmento publicado y guardado ✓";
  renderCard(false);location.hash="#f/"+doc.id;
 };
 document.addEventListener("click",function(e){
@@ -475,19 +498,28 @@ $("#lam").onclick=async function(){
 
 function renderAll(){renderPath();renderGal();renderMap();renderGeo();route()}
 
+function setConn(txt,cls){var c=$("#conn");c.textContent=txt;c.className="note "+(cls||"")}
+
 renderAll();if(S.card)renderCard(false);
 
 if(fdb){
- var unP=null;
- var listen=function(){if(unP)unP();unP=fdb.collection("photos").orderBy("ts","desc").limit(LIM).onSnapshot(function(s){
-  S.photos=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});renderAll();
-  if(!S.ok){S.ok=1;$("#status").textContent="Conectado a Firebase ✓"}
- },function(e){$("#status").textContent=fbmsg(e)})};
+ var unP=null,unPl=null,srvOk=false;
+ setConn("Conectando con la base de datos...","");
+ /* Si en 12 segundos el servidor no confirmó nada, avisa */
+ setTimeout(function(){if(!srvOk)setConn("⚠ Sin conexión con el servidor: lo que veas puede ser solo local y NO se está guardando","warn")},12000);
+ var listen=function(){
+  if(unP)unP();
+  unP=fdb.collection("photos").orderBy("ts","desc").limit(LIM).onSnapshot({includeMetadataChanges:true},function(s){
+   S.photos=s.docs.map(function(d){var x=d.data();x.id=d.id;return x});renderAll();
+   if(!s.metadata.fromCache){srvOk=true;setConn("Conectado al servidor ✓ (las fotos se guardan)","ok")}
+   else if(srvOk){setConn("⚠ Se perdió la conexión con el servidor","warn")}
+  },function(e){setConn("⚠ "+fbmsg(e),"warn");console.error(e)})
+ };
  listen();
  $("#more").onclick=function(){LIM+=60;listen()};
- fdb.collection("players").onSnapshot(function(s){
+ unPl=fdb.collection("players").onSnapshot(function(s){
   S.players={};s.docs.forEach(function(d){S.players[d.id]=d.data()});renderAll();
- },function(e){$("#status").textContent=fbmsg(e)});
+ },function(e){$("#status").textContent=fbmsg(e);console.error(e)});
 }else{
  $("#status").textContent="Modo local ("+fberr+"). Las fotos no se comparten.";
 }
